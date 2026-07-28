@@ -10,15 +10,26 @@ and a whole Colombian repertoire.
 
 ## Start it
 
-Double-click **`Start Piano Maestro.bat`**, or open http://localhost:7920 after running:
+| Your machine | Do this |
+|---|---|
+| **macOS / Linux** | double-click **`start-piano-maestro.command`** |
+| **Windows** | double-click **`Start Piano Maestro.bat`** |
+| **any** | `python3 -m http.server 7920` in this folder, then open http://localhost:7920 |
 
-```bash
-python -m http.server 7920 --directory "C:\Users\ogeid\Desktop\PianoMaestro"
-```
+The first time on macOS, Gatekeeper may block the launcher. Right-click it →
+**Open** → **Open**, or run `chmod +x start-piano-maestro.command` once.
 
 You can also just double-click `index.html` — everything works from `file://`
-**except** the microphone, which browsers only allow over `http://localhost`.
-So if you want to play your real piano, use the `.bat`.
+**except the microphone**, which browsers only allow over `http://localhost`.
+So if you want to play your real piano, use a launcher.
+
+**Browsers.** Chrome, Edge, Firefox and Safari all work. The microphone works in
+all of them. If you use a **MIDI keyboard**, prefer Chrome or Edge — Safari's Web
+MIDI support is patchy.
+
+**Moving between computers.** Progress lives in the browser's local storage, so it
+does not travel with the files. Settings → Your data → **Export backup** on the old
+machine, **Import backup** on the new one.
 
 ---
 
@@ -202,12 +213,24 @@ whole **Colombian repertoire**.
 ## Files
 
 ```
-index.html    the entire app — engine, UI, renderers (no dependencies, no network)
-songs.js      the 156-song library
-README.md     this file
-CUSTOMIZATION.md   the song notation grammar
-Start Piano Maestro.bat
+index.html                  the entire app — engine, UI, renderers
+songs.js                    the 156-song library
+README.md                   this file
+CUSTOMIZATION.md            the song notation grammar
+start-piano-maestro.command macOS / Linux launcher
+Start Piano Maestro.bat     Windows launcher
 ```
+
+No dependencies, no build step, no network calls. Two files are the whole app.
+
+### A note on portability
+
+The sheet-music clefs are Unicode glyphs (𝄞 𝄢) and the font that carries them
+differs per OS — *Segoe UI Symbol* on Windows, *Apple Symbols* on macOS, *Noto
+Music* on Linux. The app checks at runtime whether the glyph actually renders and
+falls back to **hand-drawn vector clefs** if not, so Sheet Music mode looks right
+even on a machine with no music font at all. Everything else uses `system-ui`, so
+it picks up San Francisco on a Mac and Segoe on Windows automatically.
 
 ## Keyboard shortcuts
 

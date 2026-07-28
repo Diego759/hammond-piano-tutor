@@ -1,14 +1,19 @@
 @echo off
-REM Serves Piano Maestro over http://localhost so the MICROPHONE works.
-REM (Browsers block mic access on file:// — that's why this exists.)
+REM Piano Maestro - Windows launcher.
+REM Serves the folder over http://localhost so the MICROPHONE works.
+REM (Browsers block mic access on file:// - that's the whole reason this exists.)
 cd /d "%~dp0"
+set PORT=7920
+
+set PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe
+if not exist "%PY%" set PY=python
+
 echo Starting Piano Maestro...
-start "" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" -m http.server 7920
-REM give the server a moment, then open it
+start "" "%PY%" -m http.server %PORT%
 ping -n 2 127.0.0.1 >nul
-start microsoft-edge:http://localhost:7920/index.html
+start "" "http://localhost:%PORT%/index.html"
 echo.
-echo   Piano Maestro is running at http://localhost:7920/
+echo   Piano Maestro is running at http://localhost:%PORT%/
 echo.
 echo   To play your Hammond: click the input chip in the top bar
 echo   until it says "Microphone", and allow mic access.
