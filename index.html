@@ -988,6 +988,65 @@ const Highway={
     hg.addColorStop(0,'rgba(232,180,74,0)'); hg.addColorStop(1,'rgba(232,180,74,.20)');
     ctx.fillStyle=hg; ctx.fillRect(0,hitY-26,w,26);
     ctx.fillStyle=css('--gold'); ctx.fillRect(0,hitY-2,w,3);
+
+    // ---- the beat pulse: the whole hit line flashes exactly ON each beat ----
+    if(st.beatPhase!=null){
+      const f=Math.pow(1-clamp(st.beatPhase,0,1),3);
+      if(f>0.02){
+        ctx.globalAlpha=f*0.75;
+        ctx.fillStyle=st.beatAccent?css('--gold2'):css('--gold');
+        ctx.fillRect(0,hitY-7,w,9);
+        ctx.globalAlpha=f*0.28;
+        ctx.fillRect(0,hitY-40,w,40);
+        ctx.globalAlpha=1;
+      }
+    }
+    // ---- approach rings: a circle shrinks onto the key and closes exactly
+    //      at the moment you must press it. This is the "when" cue. ----
+    (st.rings||[]).forEach(r=>{
+      const k=this.kb.keyAt(r.midi); if(!k)return;
+      const cx=k.x+k.w/2, lead=r.dt;
+      const base=Math.max(13,k.w*0.55);
+      const R=base+Math.max(0,lead)*ppb*0.60;
+      if(!isFinite(R)||R>w)return;
+      const imminent=lead<0.08&&lead>-0.25;
+      let a=lead<0?Math.max(0,1+lead/0.25):clamp(1-lead/2.2,0.12,1);
+      ctx.globalAlpha=a;
+      ctx.strokeStyle=imminent?css('--gold2'):(r.hand==='l'?LH:RH);
+      ctx.lineWidth=imminent?4.5:2.2;
+      ctx.beginPath(); ctx.arc(cx,hitY,R,0,Math.PI*2); ctx.stroke();
+      if(imminent){                       // solid flash right on the moment
+        ctx.globalAlpha=a*0.35; ctx.fillStyle=css('--gold2');
+        ctx.beginPath(); ctx.arc(cx,hitY,base,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    });
+    // ---- beat counter: which beat of the bar you are on ----
+    if(st.beatsPerBar&&st.countIn<=0){
+      const nb=Math.round(st.beatsPerBar), cur=((Math.floor(st.now)%nb)+nb)%nb;
+      const gap=Math.min(19,w/(nb+4)), x0=w/2-(nb-1)*gap/2, yy=17;
+      for(let i=0;i<nb;i++){
+        const on=i===cur&&st.now>=0;
+        ctx.beginPath(); ctx.arc(x0+i*gap,yy,i===0?6:4.6,0,Math.PI*2);
+        ctx.fillStyle=on?(i===0?css('--gold2'):css('--gold')):css('--line');
+        ctx.fill();
+        if(on){ ctx.globalAlpha=0.35; ctx.beginPath();
+          ctx.arc(x0+i*gap,yy,10*(1-clamp(st.beatPhase||0,0,1))+6,0,Math.PI*2);
+          ctx.fillStyle=css('--gold'); ctx.fill(); ctx.globalAlpha=1; }
+      }
+    }
+    // ---- how you did on the last note ----
+    if(st.judge){
+      const age=(performance.now()-st.judge.at)/750;
+      if(age<1){
+        ctx.globalAlpha=1-age*age;
+        ctx.fillStyle=st.judge.col;
+        ctx.font='800 '+clamp(w*0.03,15,26)+'px '+UI_FONT;
+        ctx.textAlign='center'; ctx.textBaseline='bottom';
+        ctx.fillText(st.judge.txt,w/2,hitY-44-age*22);
+        ctx.globalAlpha=1;
+      }
+    }
     // hit sparks
     (st.sparks||[]).forEach(s=>{
       const k=this.kb.keyAt(s.midi); if(!k)return;
@@ -1246,10 +1305,45 @@ const Staff={
         ctx.fillText(o.n.fing||mletter(o.n.midi,flat),o.x,(o.useT?topT:topB)+LS*0.7);
       });
     }
-    // playhead
-    ctx.strokeStyle=GOLD; ctx.lineWidth=2;
+    // playhead — pulses on every beat so you can see exactly where "now" is
+    const pulse=st.beatPhase!=null?Math.pow(1-clamp(st.beatPhase,0,1),3):0;
+    if(pulse>0.02){
+      ctx.globalAlpha=pulse*0.5; ctx.fillStyle=st.beatAccent?css('--gold2'):GOLD;
+      ctx.fillRect(playX-7,topT-LS*5.2,14,(two?topB:topT)+LS*1.4-(topT-LS*5.2));
+      ctx.globalAlpha=1;
+    }
+    ctx.strokeStyle=GOLD; ctx.lineWidth=2+pulse*2.5;
     ctx.beginPath(); ctx.moveTo(playX,topT-LS*5.2); ctx.lineTo(playX,(two?topB:topT)+LS*1.4); ctx.stroke();
+    // a ring closes on the note you must play next, right at the playhead
+    if(st.ringDt!=null&&st.ringDt<2.2){
+      const lead=st.ringDt, R=Math.max(LS*1.1,LS*1.1+Math.max(0,lead)*ppb*0.5);
+      const imminent=lead<0.08&&lead>-0.25;
+      ctx.globalAlpha=lead<0?Math.max(0,1+lead/0.25):clamp(1-lead/2.2,0.12,1);
+      ctx.strokeStyle=imminent?css('--gold2'):GOLD; ctx.lineWidth=imminent?4:2;
+      ctx.beginPath(); ctx.arc(playX,st.ringY!=null?st.ringY:(topT-LS*2),R,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=1;
+    }
     ctx.restore();
+    // beat counter
+    if(bpb){
+      const nb=Math.round(bpb), cur=((Math.floor(st.now)%nb)+nb)%nb;
+      const gap=Math.min(19,w/(nb+4)), x0=w/2-(nb-1)*gap/2, yy=14;
+      for(let i=0;i<nb;i++){
+        ctx.beginPath(); ctx.arc(x0+i*gap,yy,i===0?6:4.6,0,Math.PI*2);
+        ctx.fillStyle=(i===cur&&st.now>=0)?(i===0?css('--gold2'):GOLD):css('--line');
+        ctx.fill();
+      }
+    }
+    if(st.judge){
+      const age=(performance.now()-st.judge.at)/750;
+      if(age<1){
+        ctx.globalAlpha=1-age*age; ctx.fillStyle=st.judge.col;
+        ctx.font='800 '+clamp(w*0.028,14,24)+'px '+UI_FONT;
+        ctx.textAlign='center'; ctx.textBaseline='top';
+        ctx.fillText(st.judge.txt,w/2,h-36-age*18);
+        ctx.globalAlpha=1;
+      }
+    }
     // hint strip
     if(st.hint){
       ctx.fillStyle=dim; ctx.textAlign='left'; ctx.textBaseline='bottom';
@@ -1311,7 +1405,8 @@ const Store={
     return {theme:'dark', inputMode:'keys', vol:0.8, reverb:0.22, metroVol:0.5,
       labels:'c', showNames:true, echo:true, metro:true, countIn:true,
       transpose:0, speed:'normal', waitMode:true, guide:true, freeRoam:true,
-      micGate:0.34, micSens:1.0, flatPref:null, ppb:130, staffPpb:64};
+      micGate:0.34, micSens:1.0, flatPref:null, ppb:130, staffPpb:64,
+      latency:0, timing:'normal', guideRing:true, noteTick:false};
   },
   defProfile(name){
     return {id:'p'+Date.now().toString(36), name:name||'Player', emoji:'🎹',
@@ -1676,6 +1771,8 @@ const Play={
         <span class="seg hide-sm" id="pSpeed"></span>
         <button class="tb-btn" id="pWait" title="Wait for the right note before moving on">⏸ Wait</button>
         <button class="tb-btn" id="pMetro" title="Metronome">🥁</button>
+        <button class="tb-btn" id="pTick" title="Tick on every note — hear the exact moment to press">⏱</button>
+        <button class="tb-btn" id="pEasy" title="Relaxed timing — a much wider window on every note">😌</button>
         <button class="tb-btn" id="pNames" title="Show note names">🔤</button>
         <button class="tb-btn" id="pRestart" title="Restart (R)">⟲</button>
       </div>
@@ -1694,6 +1791,15 @@ const Play={
     $('#pWait').onclick=()=>{ this.cfg.wait=!this.cfg.wait; Store.s.waitMode=this.cfg.wait; Store.save(); this.syncHead(); };
     $('#pMetro').onclick=()=>{ this.cfg.metro=!this.cfg.metro; this.syncHead(); };
     $('#pNames').onclick=()=>{ Store.s.showNames=!Store.s.showNames; Store.save(); this.syncHead(); };
+    $('#pTick').onclick=()=>{
+      Store.s.noteTick=!Store.s.noteTick; Store.save(); this.syncHead();
+      toast(Store.s.noteTick?'⏱ Tick on every note — play with the click':'Note ticks off');
+    };
+    $('#pEasy').onclick=()=>{
+      Store.s.timing=Store.s.timing==='relaxed'?'normal':'relaxed'; Store.save();
+      const keep=this.now; this.reset(); this.now=keep; this.syncHead();
+      toast(Store.s.timing==='relaxed'?'😌 Relaxed timing — a much wider window':'🎵 Normal timing');
+    };
     // click / touch the drawn keyboard
     const kc=$('#kbCv');
     const xy=e=>{ const r=kc.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
@@ -1740,8 +1846,11 @@ const Play={
     this.countIn=(Store.s.countIn&&this.stage==='play'&&this.mode!=='practice')?4:0;
     if(this.stage==='step')this.countIn=0;
     this.metroBeat=Math.floor(this.now)-1;
-    this.okWin=clamp(0.40*this.bps,0.16,0.9);
-    this.goodWin=clamp(0.17*this.bps,0.08,0.4);
+    this.tickIdx=0; this.judge=null;
+    // how forgiving the timing is — "Relaxed" roughly doubles the window
+    const strict={relaxed:1.8,normal:1,strict:0.65}[Store.s.timing]||1;
+    this.okWin=clamp(0.40*this.bps*strict,0.16,1.4);
+    this.goodWin=clamp(0.17*this.bps*strict,0.08,0.6);
     this.realStart=performance.now(); this.realSecs=0;
     this.last=performance.now();
     this.watchT0=performance.now(); this.watchEnd=this.p.beats+1;
@@ -1779,6 +1888,10 @@ const Play={
     $('#pWait').classList.toggle('hidden',this.mode==='hero'||this.mode==='practice');
     $('#pMetro').classList.toggle('on',!!this.cfg.metro);
     $('#pNames').classList.toggle('on',!!Store.s.showNames);
+    $('#pTick').classList.toggle('on',!!Store.s.noteTick);
+    $('#pTick').classList.toggle('hidden',!!this.cfg.wait);
+    $('#pEasy').classList.toggle('on',Store.s.timing==='relaxed');
+    $('#pEasy').classList.toggle('hidden',!!this.cfg.wait);
     $('#pSpeed').innerHTML=SPEEDS.map(x=>`<button data-k="${x.k}" class="${Store.s.speed===x.k?'on':''}">${x.n.split(' ')[0]}</button>`).join('');
     $$('#pSpeed button').forEach(b=>b.onclick=()=>{
       Store.s.speed=b.dataset.k; Store.save(); this.reset(); this.syncHead();
@@ -1829,6 +1942,13 @@ const Play={
           const b=Math.floor(this.now);
           if(b!==this.metroBeat){ const bb=barBeats(this.song); this.metroBeat=b; Audio_.click(((b%bb)+bb)%bb===0); }
         }
+        // optional: a soft tick exactly ON each note, so you can hear the moment
+        if(Store.s.noteTick&&!this.cfg.wait){
+          const steps=this.p.steps;
+          while(this.tickIdx<steps.length&&steps[this.tickIdx].t<=this.now){
+            Audio_.blip(2400,0.03,'square',0.09); this.tickIdx++;
+          }
+        }
       }
     }
     this.update(dt);
@@ -1853,10 +1973,12 @@ const Play={
   update(dt){
     // time-based misses (only when not waiting)
     if(!this.cfg.wait&&this.countIn<=0&&this.stage!=='watch'){
+      const lat=(Store.s.latency||0)/1000*this.bps;
       this.notes.forEach(n=>{
-        if(n.state==='pending'&&n.t<this.now-this.okWin){
+        if(n.state==='pending'&&n.t<this.now-lat-this.okWin){
           n.state='miss'; this.miss++; this.combo=0;
           this.spark(n.midi,false);
+          this.judge={at:performance.now(),txt:'MISSED',col:css('--bad')};
         }
       });
     }
@@ -1893,6 +2015,11 @@ const Play={
     if(this.stage==='watch')return;
     if(this.countIn>0)return;
     const tol=src==='mic';                        // mic can slip an octave
+    // Input latency: a MIDI key is instant, but the microphone needs a chunk of
+    // audio before it can name the pitch, so the note lands late through no fault
+    // of yours. Shift the clock back by the measured offset before judging.
+    const lat=(Store.s.latency||0)/1000*this.bps;
+    const at=this.now-lat;
     const steps=this.p.steps, si=this.syncStep();
     const gateT=this.cfg.wait&&si<steps.length?steps[si].t:Infinity;
     let best=null,bd=1e9;
@@ -1901,20 +2028,28 @@ const Play={
       if(this.cfg.wait&&n.t>gateT+1e-6)continue;
       const same=n.midi===midi||(tol&&Math.abs(n.midi-midi)%12===0);
       if(!same)continue;
-      const d=Math.abs(n.t-this.now);
+      const d=Math.abs(n.t-at);
       if(d<bd&&(this.cfg.wait||d<=this.okWin)){ bd=d; best=n; }
     }
     if(best){
-      best.state='hit'; best.err=this.now-best.t;
+      best.state='hit'; best.err=at-best.t;
       this.hits++; this.errs.push(best.err);
       this.combo++; this.maxCombo=Math.max(this.maxCombo,this.combo);
       const acc=bd<=this.goodWin?1:0.65;
       this.score+=Math.round((60+40*acc)*(1+Math.min(this.combo,30)/22));
       this.spark(best.midi,true);
+      // immediate verdict, so you can correct on the very next note
+      if(!this.cfg.wait){
+        const ms=Math.round(best.err/this.bps*1000), ab=Math.abs(ms);
+        this.judge={at:performance.now(),
+          txt: ab<=45?'PERFECT':(ms<0?'EARLY '+ab+' ms':'LATE '+ab+' ms'),
+          col: ab<=45?css('--ok'):ab<=110?css('--warn'):css('--bad')};
+      }
       if(this.combo>0&&this.combo%10===0)this.popCombo(this.combo+' combo!');
       if(this.cfg.wait)Audio_.blip(mfreq(best.midi)*2,0.06,'sine',0.05);
     }else{
       this.extra++; this.combo=0; this.spark(midi,false);
+      this.judge={at:performance.now(),txt:'WRONG NOTE',col:css('--bad')};
       if(this.cfg.wait)Audio_.buzz();
     }
   },
@@ -1949,6 +2084,23 @@ const Play={
       }
     }
     KB.draw({down:Input.down,mark:guide,labels:Store.s.labels,flat:this.flat()});
+    // ---- timing guides: where the beat is, and when the next note lands ----
+    const bb=barBeats(this.song);
+    const timed=this.countIn<=0&&this.stage!=='watch'&&!this.cfg.wait;
+    const beatPhase=timed?(this.now-Math.floor(this.now)):null;
+    const beatAccent=((Math.floor(this.now)%bb)+bb)%bb===0;
+    const rings=[];
+    if(Store.s.guideRing!==false&&this.stage!=='watch'){
+      const seen=new Set();
+      for(const n of this.notes){
+        if(n.state!=='pending')continue;
+        const dt=n.t-this.now;
+        if(dt>2.2)break;                    // notes are time-sorted
+        if(dt<-0.25||seen.has(n.midi))continue;
+        seen.add(n.midi); rings.push({midi:n.midi,dt,hand:n.hand});
+        if(rings.length>=6)break;
+      }
+    }
     if(this.cfg.view==='staff'){
       const played=new Set(); this.notes.forEach(n=>{ if(n.state==='hit')played.add(n.i); });
       let ai=null;
@@ -1957,10 +2109,13 @@ const Play={
       if(si<steps.length)ai=steps[si].notes.find(n=>this.notes[n.i].state==='pending');
       Staff.draw({song:this.song,parsed:this.p,now:this.now,activeIdx:ai?ai.i:null,
         playedSet:played,flat:this.flat(),showNames:Store.s.showNames,
+        beatPhase,beatAccent,judge:this.judge,
+        ringDt:ai?ai.t-this.now:null,
         hint:this.cfg.wait?'Waiting for you — play the circled note':''});
     }else{
       Highway.draw({now:this.now,notes:this.notes,sparks:this.sparks,countIn:this.countIn,
-        showNames:Store.s.showNames,flat:this.flat(),beatsPerBar:barBeats(this.song)});
+        showNames:Store.s.showNames,flat:this.flat(),beatsPerBar:bb,
+        beatPhase,beatAccent,rings,judge:this.judge});
     }
     this.hud();
   },
@@ -2217,6 +2372,32 @@ Object.assign(UI,{
       </div>
 
       <div class="card" style="margin-bottom:14px">
+        <h3 style="margin-bottom:4px">⏱ Timing help</h3>
+        <div class="hint" style="margin-bottom:8px">If it feels impossible to score, start here.</div>
+        <div class="sw"><div><div class="lbl">How strict is the timing</div>
+          <div class="hint">Relaxed roughly doubles the window you have to hit each note.</div></div>
+          <span class="seg" id="timSeg">
+            <button data-v="relaxed" class="${s.timing==='relaxed'?'on':''}">😌 Relaxed</button>
+            <button data-v="normal" class="${s.timing==='normal'?'on':''}">🎵 Normal</button>
+            <button data-v="strict" class="${s.timing==='strict'?'on':''}">🎯 Strict</button></span></div>
+        ${sw('guideRing','Countdown ring','A circle shrinks onto the key and closes at the exact moment you must press it.',s.guideRing!==false)}
+        ${sw('noteTick','Tick on every note','A short click sounds exactly ON each note — you can hear the moment, not just see it.',s.noteTick)}
+        <div class="sw"><div><div class="lbl">Input delay <b id="latTxt">${s.latency} ms</b></div>
+          <div class="hint">How long after you actually play a note the app hears it.
+          A MIDI keyboard is near zero; a <b>microphone is typically 80–200 ms</b>, which is why notes read as “late”.
+          Set it here, or let the app measure it.</div></div>
+          <div class="col" style="gap:6px;align-items:flex-end">
+            <input type="range" id="setLat" min="-50" max="350" step="5" value="${s.latency}">
+            <button class="btn sm" id="latCal">📏 Measure it for me</button>
+          </div></div>
+        <div id="calBox" class="hidden" style="margin-top:10px;padding:12px;border:1px solid var(--gold);border-radius:11px;background:var(--bg3)">
+          <div style="font-size:15px;font-weight:700" id="calMsg">Get ready…</div>
+          <div class="hint" id="calSub">You will hear eight clicks. Play any note (or tap the space bar) exactly with each one.</div>
+          <div style="font-size:34px;font-weight:900;color:var(--gold);margin-top:6px" id="calBeat">–</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
         <h3 style="margin-bottom:4px">🎮 Gameplay</h3>
         ${sw('waitMode','Wait for me','Learn and Sheet modes pause until you play the right note.',s.waitMode)}
         ${sw('countIn','Count-in','Four metronome clicks before a timed song starts.',s.countIn)}
@@ -2298,6 +2479,9 @@ Object.assign(UI,{
     bind('#setMet',el=>{ Store.s.metroVol=Audio_.metroVol=+el.value; Store.save(); });
     bind('#setPpb',el=>{ Store.s.ppb=+el.value; Highway.pxPerBeat=+el.value; Store.save(); });
     bind('#setSpb',el=>{ Store.s.staffPpb=+el.value; Staff.ppb=+el.value; Store.save(); });
+    bind('#setLat',el=>{ Store.s.latency=+el.value; $('#latTxt').textContent=el.value+' ms'; Store.save(); });
+    $$('#timSeg button').forEach(b=>b.onclick=()=>{ Store.s.timing=b.dataset.v; Store.save(); UI.renderSettings(); });
+    $('#latCal').onclick=()=>this.calibrateLatency();
     $$('#labSeg button').forEach(b=>b.onclick=()=>{ Store.s.labels=b.dataset.l; Store.save(); UI.renderSettings(); });
     $$('#thSeg button').forEach(b=>b.onclick=()=>{ Store.s.theme=b.dataset.th; document.documentElement.dataset.theme=b.dataset.th; Store.save(); UI.renderSettings(); });
     $$('#defSpeed button').forEach(b=>b.onclick=()=>{ Store.s.speed=b.dataset.k; Store.save(); UI.renderSettings(); });
@@ -2322,6 +2506,66 @@ Object.assign(UI,{
     };
     this.show('set');
   },
+  /* Measure input delay: play eight clicks, ask the player to land on each one,
+     and take the MEDIAN offset (median, not mean, so one fumbled beat cannot
+     skew the result). Works with whatever input is currently selected, so it
+     measures the real path — microphone included. */
+  calibrateLatency(){
+    const box=$('#calBox'), msg=$('#calMsg'), sub=$('#calSub'), big=$('#calBeat');
+    if(!box)return;
+    Audio_.resume();
+    box.classList.remove('hidden');
+    const BPM=88, spb=60/BPM, N=8;
+    const hits=[]; let t0=0, beat=0, done=false;
+    const prevPress=Input.onPress;
+    const record=()=>{
+      if(done||!t0)return;
+      const el=(performance.now()-t0)/1000;
+      const near=Math.round(el/spb);
+      if(near<0||near>=N)return;
+      const off=(el-near*spb)*1000;          // ms after the click
+      if(Math.abs(off)<spb*500)hits.push(off);
+    };
+    Input.onPress=(m,v,src)=>record();
+    const keyTap=e=>{ if(e.code==='Space'&&!typingInField(e)){ e.preventDefault(); record(); } };
+    window.addEventListener('keydown',keyTap);
+    const finish=()=>{
+      done=true;
+      Input.onPress=prevPress;
+      window.removeEventListener('keydown',keyTap);
+      if(hits.length<4){
+        msg.textContent='Not enough notes to measure.';
+        sub.innerHTML='I only caught '+hits.length+' of 8. Try again and play a note on every click — or set the delay by hand.';
+        big.textContent='–';
+        return;
+      }
+      hits.sort((a,b)=>a-b);
+      const med=hits[Math.floor(hits.length/2)];
+      const val=clamp(Math.round(med/5)*5,-50,350);
+      Store.s.latency=val; Store.save();
+      const el=$('#setLat'); if(el)el.value=val;
+      const t=$('#latTxt'); if(t)t.textContent=val+' ms';
+      msg.textContent='Measured: '+val+' ms';
+      sub.innerHTML='Caught '+hits.length+' of 8 notes. This is now subtracted before your timing is judged, so playing in time will score in time.'+
+        (val>=70?' That is a normal figure for microphone input.':'');
+      big.textContent=val+' ms';
+      Audio_.fanfare();
+    };
+    msg.textContent='Listen for the clicks…';
+    sub.textContent='Play any note (or tap the space bar) exactly with each click. Eight of them.';
+    setTimeout(()=>{
+      t0=performance.now();
+      for(let i=0;i<N;i++){
+        setTimeout(()=>{
+          if(done)return;
+          Audio_.click(i%4===0);
+          beat=i+1; big.textContent=beat+' / '+N;
+        },i*spb*1000);
+      }
+      setTimeout(finish,N*spb*1000+900);
+    },800);
+  },
+
   /* live microphone visualiser used for calibration */
   micViz(){
     const cv=$('#micViz'); if(!cv)return;

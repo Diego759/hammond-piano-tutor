@@ -145,6 +145,40 @@ late in milliseconds, and which bar tripped you up most.
 
 ---
 
+## Struggling to score? Read this
+
+There are five separate aids, and they stack. All are in **Settings → ⏱ Timing help**,
+and the important ones are also on the play bar so you can change them mid-song.
+
+**1. The countdown ring.** A circle shrinks onto the key you need and snaps shut at the
+exact instant you should press. When it turns bright gold and flashes, that's *now*.
+
+**2. The beat pulse and beat counter.** The hit line flashes on every beat, the downbeat
+flashes brighter, and dots along the top show which beat of the bar you're on.
+
+**3. ⏱ Tick on every note.** A short click sounds exactly ON each note. You stop having to
+read the timing and just play along with the click — the single most effective fix.
+
+**4. 😌 Relaxed timing.** Roughly doubles the window you have for every note.
+
+**5. Input delay — the one that actually matters if you use the microphone.**
+A MIDI key registers instantly, but the app needs a chunk of audio before it can work out
+which pitch you played. That delay is typically **80–200 ms**, so you play perfectly in
+time and it still reads *LATE* on every single note. It is not you.
+
+Press **"📏 Measure it for me"**. You'll hear eight clicks; play any note exactly with each
+one. The app takes the median offset and subtracts it before judging you from then on.
+Do this once, with whatever input you actually use, and scoring becomes fair.
+
+After every note you'll now see **PERFECT / EARLY 60 ms / LATE 90 ms** immediately, so you
+can correct on the very next note instead of finding out at the end.
+
+> If the verdicts say *LATE* by a consistent amount, that's your input delay — measure it.
+> If they swing randomly between early and late, that's genuinely your timing: slow the
+> tempo to 🐢 Turtle and turn on the note ticks.
+
+---
+
 ## Practice tools
 
 - **🎹 Free play** — with live chord recognition (it names inversions and slash chords)
